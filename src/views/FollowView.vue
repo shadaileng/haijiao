@@ -5,11 +5,13 @@ import { useRouter } from 'vue-router'
 import { showToast, showConfirmDialog } from 'vant'
 import { api } from '@/api/request'
 import { useSettingsStore } from '@/stores/settings'
+import { useUserStore } from '@/stores/user'
 import type { FollowUser } from '@/types'
 import { LOADING_URL } from '@/utils/constant'
 
 const router = useRouter()
 const settings = useSettingsStore()
+const userStore = useUserStore()
 const loading = ref(false)
 const skeletonLoading = ref(true)
 const username = ref('')
@@ -28,6 +30,7 @@ onMounted(async () => {
     return
   }
   itemsAll.splice(0, itemsAll.length, ...result.data)
+  userStore.setFollow(result.data)
   usernameFilter()
   loading.value = false
   skeletonLoading.value = false
@@ -46,6 +49,19 @@ onActivated(() => {
     })
   }
 })
+
+const onRefresh = async () => {
+  try {
+    const result = await api.follow()
+    if (result.success) {
+      itemsAll.splice(0, itemsAll.length, ...result.data)
+      userStore.setFollow(result.data)
+      usernameFilter()
+    }
+  } finally {
+    loading.value = false
+  }
+}
 
 const usernameFilter = () => {
   items.splice(
@@ -69,6 +85,10 @@ const handleUnfollow = async (item: FollowUser) => {
     const resp = await api.cancelFollow({ params: { userId: item.userId } })
     if (resp.success) {
       showToast('已取消关注')
+      const storeFollow = userStore.getFollow()
+      userStore.setFollow(
+        storeFollow.filter(i => String(i.userId) !== String(item.userId))
+      )
       const idx = itemsAll.findIndex(i => i.userId === item.userId)
       if (idx !== -1) itemsAll.splice(idx, 1)
       usernameFilter()
@@ -104,7 +124,7 @@ const handleUnfollow = async (item: FollowUser) => {
     </div>
   </template>
   <template v-else>
-    <van-pull-refresh v-model="loading">
+    <van-pull-refresh v-model="loading" @refresh="onRefresh">
       <van-list :loading="loading" finished finished-text="没有更多了">
         <van-cell v-for="item in items" :key="item.userId">
           <template #value>
