@@ -105,6 +105,7 @@ export default defineConfig({
         { text: '全局 Loading 指示器方案', link: '/plans/32-全局Loading指示器方案/' },
         { text: '首页更新横幅提示方案', link: '/plans/33-首页更新横幅提示方案/' },
         { text: 'Worker 静态资源 MIME 类型修复方案', link: '/plans/34-Worker静态资源MIME类型修复方案/' },
+        { text: '关注列表同步修复方案', link: '/plans/35-关注列表同步修复方案/' },
       ],
       '/references/': [
         { text: 'API 参考', link: '/references/01-API 参考/' },
