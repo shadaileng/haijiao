@@ -180,11 +180,14 @@ const vContent: Directive = {
 
     content = renderEmoji(content)
 
+    // 兼容 [[door] 与 [/door]door] 这类手写嵌套/漏括号的情况
+    content = content
+      .replace(/\[\[door\]/gi, '[door]')
+      .replace(/\[\/door\]\s*door\]/gi, '[/door][door]')
+
     // [door]{id}[/door] 解析
-    if (content.includes('[/door]')) {
-      for (const fragment of content.split('[/door]')) {
-        if (!fragment.includes('[door]')) continue
-        const doorId = fragment.split('[door]')[1]
+    if (content.includes('door]')) {
+      content = content.replace(/\[door\](\d+)\[\/door\]/gi, (_match: string, doorId: string) => {
         const doorData = Array.isArray(doors)
           ? doors.find((d: any) => d.type === 1 && String(d.id) === doorId)
           : null
@@ -197,22 +200,17 @@ const vContent: Directive = {
           const imgBlock = doorData.imgUrl
             ? `<div class="door-box-img"><img src="${LOADING_URL}" data-src="${doorData.imgUrl}" /></div>`
             : ''
-          const html = `<div class="door-box" data-door="${doorData.id}">
+          return `<div class="door-box" data-door="${doorData.id}">
             <div class="door-box-text">
               <h3>${doorData.title}</h3>
               <div class="door-stats">${stats}</div>
             </div>
             ${imgBlock}
           </div>`
-          content = content.replace(`[door]${doorId}[/door]`, html)
-        } else {
-          const label = doorData ? '传送门已失效' : '传送门'
-          content = content.replace(
-            `[door]${doorId}[/door]`,
-            `<span class="hv-door-span" data-door="${doorId}">[${label}]</span>`
-          )
         }
-      }
+        const label = doorData ? '传送门已失效' : '传送门'
+        return `<span class="hv-door-span" data-door="${doorId}">[${label}]</span>`
+      })
     }
 
     // sell-btn HTML 解析 + 后续所有 DOM 操作（可能需异步预加载 sell 视频数据）

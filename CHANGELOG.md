@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.3] - 2026-12-31
+
+### Fixed
+
+- 兼容手写异常的传送门标签（如 `[[door]2348763[/door]door]2128200[/door]`），改为全局正则解析，不再残留 `door]...[/door]` 文本，缺失的传送门降级为可点击的 `[传送门]`
+
 ## [1.38.2] - 2026-12-31
 
 ### Fixed
