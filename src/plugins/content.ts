@@ -285,7 +285,7 @@ const vContent: Directive = {
       el.innerHTML = content
 
       // door 点击导航
-      el.querySelectorAll<HTMLElement>('.door-box, .hv-door-span').forEach(doorEl => {
+      el.querySelectorAll<HTMLElement>('.door-box:not(.door-box-invalid), .hv-door-span').forEach(doorEl => {
         doorEl.addEventListener('click', () => {
           const pid = doorEl.dataset.door
           if (pid) router.push('/topic/' + pid)
