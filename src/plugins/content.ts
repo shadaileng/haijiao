@@ -115,6 +115,7 @@ const vContent: Directive = {
 
     const attas = buildAttaMap(attachments)
     const attachList: Attachment[] = Array.isArray(attachments) ? attachments : []
+    let extraAudioHtml = ''
 
     if (content.includes('<img') || content.includes('</video>') || content.includes('</audio>')) {
       content = content
@@ -148,7 +149,7 @@ const vContent: Directive = {
       const attachAudio = attachList.filter(a => a.category === 'audio')
       if (audioCount !== attachAudio.length) {
         for (let i = audioCount; i < attachAudio.length; i++) {
-          content += `
+          extraAudioHtml += `
           <audio controls="controls" preload="none" data-id="${attachAudio[i].id}">
             <source src="${attachAudio[i].remoteUrl}" type="audio/mpeg">
           </audio>`
@@ -164,12 +165,17 @@ const vContent: Directive = {
         } else if (attachment.category === 'images') {
           content += `<img src="${LOADING_URL}" data-id="${attachment.id}">`
         } else if (attachment.category === 'audio') {
-          content += `
+          extraAudioHtml += `
           <audio controls="controls" preload="none" data-id="${attachment.id}">
             <source src="${attachment.remoteUrl}" type="audio/mpeg">
           </audio>`
         }
       }
+    }
+
+    // 有购买内容块时，音频放入购买块内展示；否则追加到正文末尾
+    if (extraAudioHtml && !content.includes('class="sell-btn"')) {
+      content += extraAudioHtml
     }
 
     content = renderEmoji(content)
@@ -238,8 +244,9 @@ const vContent: Directive = {
 
       // sell-btn HTML 解析
       if (content.includes('class="sell-btn"')) {
+        let audioInserted = false
         content = content.replace(
-          /<span\s+class="sell-btn"[^>]*>[\s\S]*?<\/span>/gi,
+          /<span\s+class="sell-btn"[^>]*>[\s\S]*?<\/span>\s*<\/span>/gi,
           () => {
             let html = '<div class="hjsell-container">'
             if (sale) {
@@ -259,10 +266,15 @@ const vContent: Directive = {
             } else {
               html += '<div class="hssell-title">此处为购买内容</div>'
             }
+            if (extraAudioHtml && !audioInserted) {
+              html += extraAudioHtml
+              audioInserted = true
+            }
             html += '</div>'
             return html
           }
         )
+        if (extraAudioHtml && !audioInserted) content += extraAudioHtml
       }
 
       el.innerHTML = content
