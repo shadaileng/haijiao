@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.4] - 2026-12-31
+
+### Fixed
+
+- 无法正确渲染的传送门（无数据或 `destValid=false`）改为浅蓝失效卡片：标题显示「传送门已失效！」，右侧显示「链接无效」裂开图，不再降级为 `[传送门]` 文本
+
 ## [1.38.3] - 2026-12-31
 
 ### Fixed

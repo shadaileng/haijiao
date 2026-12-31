@@ -4,6 +4,7 @@ import { loadVideoSrc, resolveRealUrl } from '@/api/request'
 import { imageLoader } from '@/utils/imageLoader'
 import { renderEmoji } from '@/utils/emoji'
 import { LOADING_URL } from '@/utils/constant'
+import invalidDoorImg from '@/assets/invalid.png'
 import DPlayer from 'dplayer'
 import Hls from 'hls.js'
 import router from '@/router'
@@ -208,8 +209,14 @@ const vContent: Directive = {
             ${imgBlock}
           </div>`
         }
-        const label = doorData ? '传送门已失效' : '传送门'
-        return `<span class="hv-door-span" data-door="${doorId}">[${label}]</span>`
+        return `<div class="door-box door-box-invalid" data-door="${doorId}">
+          <div class="door-box-text">
+            <h3>传送门已失效！</h3>
+          </div>
+          <div class="door-box-img">
+            <img src="${invalidDoorImg}" alt="链接无效">
+          </div>
+        </div>`
       })
     }
 
