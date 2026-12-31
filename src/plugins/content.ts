@@ -142,6 +142,18 @@ const vContent: Directive = {
           content += `<img src="${LOADING_URL}" data-id="${attachImg[i].id}">`
         }
       }
+
+      // 内容中有音频时，补全缺失的音频附件
+      const audioCount = (content.match(/<\/audio>/gi) || []).length
+      const attachAudio = attachList.filter(a => a.category === 'audio')
+      if (audioCount !== attachAudio.length) {
+        for (let i = audioCount; i < attachAudio.length; i++) {
+          content += `
+          <audio controls="controls" preload="none" data-id="${attachAudio[i].id}">
+            <source src="${attachAudio[i].remoteUrl}" type="audio/mpeg">
+          </audio>`
+        }
+      }
     } else if (attachList.length > 0) {
       for (const attachment of attachList) {
         if (attachment.category === 'video') {
@@ -401,6 +413,17 @@ const vContent: Directive = {
             })
             imageLoader.observe(img, atta.coverUrl)
           }
+        }
+      })
+
+      el.querySelectorAll<HTMLAudioElement>('audio').forEach(audio => {
+        const atta = attas.get(Number(audio.dataset['id']))
+        if (!atta || atta.category !== 'audio' || !atta.remoteUrl) return
+        const source = audio.querySelector<HTMLSourceElement>('source')
+        if (source) {
+          source.src = atta.remoteUrl
+        } else {
+          audio.src = atta.remoteUrl
         }
       })
 
