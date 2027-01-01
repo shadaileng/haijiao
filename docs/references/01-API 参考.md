@@ -5,15 +5,16 @@
 > | 项目 | 内容 |
 > |------|------|
 > | 文档编号 | 04 |
-> | 文档版本 | v1.4.0 |
+> | 文档版本 | v1.5.0 |
 > | 文档状态 | 🏁 已完成 |
-> | 最后更新 | 2026-08-03 |
+> | 最后更新 | 2027-01-01 |
 > | 对应内容 | 所有 API 端点定义、参数、响应 |
 >
 > **变更历史**
 >
 > | 日期 | 版本 | 说明 |
 > |------|:----:|------|
+> | 2027-01-01 | v1.5.0 | 视频 API 新增 `unlockVideoUrl()`（免费帖通行证法）+ `toZeroTsUrl()`（0ts 域名改写） |
 > | 2026-08-03 | v1.4.0 | 修复 getFollowList 参数、signIn 描述、补充已实现端点清单 |
 > | 2026-08-03 | v1.3.0 | 修复 signIn 错误静默问题，更新已实现端点清单 |
 > | 2026-07-31 | v1.2.0 | 添加 getTaskStatus API，修正签到状态判断逻辑 |
@@ -197,6 +198,27 @@ Sign = MD5(Username + Password + navigator.userAgent)
 | **响应** | 视频信息（含 `remoteUrl` m3u8、`keyPath` 等） |
 | **播放** | 前端用 DPlayer + hls.js 加载 `remoteUrl`（customHls） |
 
+### 6.2 通行证换取完整视频索引
+
+| 项目 | 值 |
+|------|-----|
+| **函数** | `unlockVideoUrl(attachmentId, topicId)` |
+| **URL** | `POST /api/attachment`（经 Worker 代理） |
+| **请求头** | `X-Backend: <镜像源>`、`X-User-Id`、`X-User-Token` |
+| **请求体** | `{ id, resource_id: <免费帖 ID>, resource_type: "topic", line: "normal1" }` |
+| **前置条件** | 已登录；`resource_id` 取 `settings store.freeTopicId`（设置页可配置，默认 `376995`） |
+| **响应** | 完整视频索引 `remoteUrl`（非 `_preview`），已做 host `tsN` → `0tsN` 改写 |
+| **失败** | 未登录或返回地址仍为 `_preview` 时返回 `null`，调用方回退 `resolveRealUrl()`（分片名反推） |
+| **说明** | 新格式帖（内容哈希命名）分片名反推失效时的主方案 → 详见 [36-视频解锁方式演进.md](../plans/36-视频解锁方式演进.md) |
+
+### 6.3 域名改写
+
+| 项目 | 值 |
+|------|-----|
+| **函数** | `toZeroTsUrl(url)` |
+| **规则** | `tsN.*` 主机名 → `0tsN.*`，非法 URL 原样返回 |
+| **原因** | 完整索引需在 `0ts` 域名下取 `enc_*.key`，才能正确解密分片（解密后首字节为 `0x47`） |
+
 ---
 
 ## 7. 图片 API
@@ -223,7 +245,7 @@ Sign = MD5(Username + Password + navigator.userAgent)
 | `/topic/searchV2` | GET | 搜索帖子 | `searchTopics()` |
 | `/topic/nodes_by_ver/v2` | GET | 获取板块列表 | `getNodes()` |
 | `/tag/tags` | GET | 获取标签 | `getTags()` |
-| `/attachment` | POST | 获取视频资源地址 | `loadVideoSrc()` |
+| `/attachment` | POST | 获取视频资源地址 / 通行证换取完整索引 | `loadVideoSrc()` / `unlockVideoUrl()` |
 | `/comment/reply_list` | GET | 获取评论列表 | `getComments()` |
 | `/user/current` | GET | 获取当前用户信息 | `getCurrentUser()` |
 | `/user/user_sign_in` | POST | 每日签到 | `signIn()` |

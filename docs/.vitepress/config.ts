@@ -106,6 +106,7 @@ export default defineConfig({
         { text: '首页更新横幅提示方案', link: '/plans/33-首页更新横幅提示方案/' },
         { text: 'Worker 静态资源 MIME 类型修复方案', link: '/plans/34-Worker静态资源MIME类型修复方案/' },
         { text: '关注列表同步修复方案', link: '/plans/35-关注列表同步修复方案/' },
+        { text: '视频解锁方式演进', link: '/plans/36-视频解锁方式演进/' },
       ],
       '/references/': [
         { text: 'API 参考', link: '/references/01-API 参考/' },
