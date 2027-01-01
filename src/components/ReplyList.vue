@@ -143,6 +143,13 @@ const expanded = ref(false)
   height: auto;
 }
 
+.reply-text :deep(img.hv-emoji) {
+  display: inline-block !important;
+  width: 1.2em !important;
+  height: 1.2em !important;
+  vertical-align: middle;
+}
+
 .reply-text :deep(p) {
   margin: 0;
 }
