@@ -640,8 +640,8 @@ async def download_keys(keys):
         corelib.save('Porn91', [item])
 
 
-token = '2afefc9161cc4b52869032dd20b73cdc'
-uid = '168149806501'
+token = '<YOUR_TOKEN>'
+uid = '<YOUR_UID>'
 
 host = 'haijiao.pro'
 host = 'haijiao.com'

@@ -1,8 +1,5 @@
 import { chromium } from '@playwright/test'
-
-const UID = '168149806501'
-const TOKEN = '4090c7d6d8784b22a6e4b7654d533761'
-const API_BASE = 'https://hj2606029d3.top'
+import { E2E_ENV, requireAuthEnv } from './env.mjs'
 
 function utf8Decode(binary) {
   const bytes = new Uint8Array(binary.length)
@@ -39,6 +36,11 @@ function toCamelCase(obj) {
 }
 
 async function debugFollow() {
+  requireAuthEnv()
+  const UID = E2E_ENV.uid
+  const TOKEN = E2E_ENV.token
+  const API_BASE = E2E_ENV.mirrorDomain.replace(/\/$/, '')
+
   const browser = await chromium.launch({
     headless: true,
     executablePath: '/usr/bin/google-chrome',

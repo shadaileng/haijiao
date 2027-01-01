@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { E2E } from './config'
 
+test.skip(!E2E.uid, '需先配置 E2E_UID')
+
 test('查找原站收藏列表入口', async ({ page }) => {
   // Go to user profile page
-  await page.goto(`${E2E.mirrorDomain}/homepage/168149806501`)
+  await page.goto(`${E2E.mirrorDomain}/homepage/${E2E.uid}`)
   await page.waitForLoadState('networkidle')
 
   // Get all clickable elements and their text

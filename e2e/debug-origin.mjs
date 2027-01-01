@@ -1,6 +1,13 @@
 import { chromium } from '@playwright/test'
+import { E2E_ENV, requireAuthEnv } from './env.mjs'
 
 async function debugOrigin() {
+  requireAuthEnv()
+  const uid = E2E_ENV.uid
+  const token = E2E_ENV.token
+  const baseUrl = E2E_ENV.mirrorDomain.replace(/\/$/, '')
+  const originHost = new URL(baseUrl).hostname
+
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox'],
@@ -13,14 +20,14 @@ async function debugOrigin() {
   const page = await context.newPage()
 
   await context.addCookies([
-    { name: 'uid', value: '168149806501', domain: 'hj2606029d3.top', path: '/' },
-    { name: 'token', value: '1c002874269e49ac953ac099aadfaaa5', domain: 'hj2606029d3.top', path: '/' },
+    { name: 'uid', value: uid, domain: originHost, path: '/' },
+    { name: 'token', value: token, domain: originHost, path: '/' },
   ])
 
-  await page.addInitScript(() => {
-    localStorage.setItem('uid', '168149806501')
-    localStorage.setItem('token', '1c002874269e49ac953ac099aadfaaa5')
-  })
+  await page.addInitScript(({ uid, token }) => {
+    localStorage.setItem('uid', uid)
+    localStorage.setItem('token', token)
+  }, { uid, token })
 
   page.on('console', (m) => {
     const text = m.text()
@@ -44,7 +51,7 @@ async function debugOrigin() {
     }
   })
 
-  await page.goto('https://hj2606029d3.top/post/details?pid=1742505', {
+  await page.goto(`${baseUrl}/post/details?pid=1742505`, {
     waitUntil: 'domcontentloaded',
     timeout: 60000,
   }).catch(e => console.log('Navigation error:', e.message))

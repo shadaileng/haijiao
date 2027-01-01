@@ -1,6 +1,12 @@
 import { chromium } from '@playwright/test'
+import { E2E_ENV, requireAuthEnv } from './env.mjs'
 
 async function debug() {
+  requireAuthEnv()
+  const uid = E2E_ENV.uid
+  const token = E2E_ENV.token
+  const apiBase = E2E_ENV.mirrorDomain.replace(/\/$/, '')
+
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
@@ -40,14 +46,14 @@ async function debug() {
   })
 
   // Set token in localStorage
-  await page.addInitScript(() => {
+  await page.addInitScript((cfg) => {
     const raw = localStorage.getItem('settings')
-    const cfg = raw ? JSON.parse(raw) : {}
-    cfg.uid = '168149806501'
-    cfg.token = '1c002874269e49ac953ac099aadfaaa5'
-    cfg.apiBase = 'https://hj2606029d3.top'
-    localStorage.setItem('settings', JSON.stringify(cfg))
-  })
+    const cur = raw ? JSON.parse(raw) : {}
+    cur.uid = cfg.uid
+    cur.token = cfg.token
+    cur.apiBase = cfg.apiBase
+    localStorage.setItem('settings', JSON.stringify(cur))
+  }, { uid, token, apiBase })
 
   // Open the topic
   console.log('Navigating to /topic/1742505...')

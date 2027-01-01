@@ -1,6 +1,12 @@
 import { chromium } from '@playwright/test'
+import { E2E_ENV, requireAuthEnv } from './env.mjs'
 
 async function testWasmFix() {
+  requireAuthEnv()
+  const uid = E2E_ENV.uid
+  const token = E2E_ENV.token
+  const apiBase = E2E_ENV.mirrorDomain.replace(/\/$/, '')
+
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
@@ -40,13 +46,9 @@ async function testWasmFix() {
     waitUntil: 'domcontentloaded',
     timeout: 30000,
   })
-  await page.evaluate(() => {
-    localStorage.setItem('settings', JSON.stringify({
-      apiBase: 'https://hj2606029d3.top',
-      uid: '168149806501',
-      token: '1c002874269e49ac953ac099aadfaaa5',
-    }))
-  })
+  await page.evaluate((cfg) => {
+    localStorage.setItem('settings', JSON.stringify(cfg))
+  }, { apiBase, uid, token })
 
   await page.goto('http://localhost:3000/topic/1742505', {
     waitUntil: 'networkidle',

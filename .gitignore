@@ -34,3 +34,6 @@ package-lock.json
 
 # OS
 Thumbs.db
+
+# Local workspace
+.workbuddy/

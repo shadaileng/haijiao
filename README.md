@@ -193,7 +193,7 @@ pnpm run cf:dev
 使用 Playwright 驱动本机已安装的 Google Chrome，对应用做端到端测试。本地代理通过 Vite 插件自定义中间件，读取请求头 `X-Back-end`（即配置页「数据源字段」）动态转发到镜像源，与 `worker.ts` 行为对齐；该配置仅 `pnpm run dev` 生效，不影响生产。
 
 ```bash
-# 1. 在 e2e/config.ts 填入 mirrorDomain（必填）、uid/token 或 username/password、videoPid
+# 1. 复制 .env.example 为 .env，填入 E2E_MIRROR_DOMAIN（必填）、E2E_UID/E2E_TOKEN 或 E2E_USERNAME/E2E_PASSWORD、E2E_VIDEO_PID
 # 2. 运行（会自动启动 pnpm run dev 于 3000 端口）
 pnpm run test:e2e
 ```

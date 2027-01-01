@@ -1,15 +1,11 @@
 import { test, expect, Page } from '@playwright/test'
+import { E2E } from './config'
 
 async function debugTopicPage(page: Page) {
   // Set auth in localStorage before navigation
-  await page.addInitScript((apiBase: string) => {
-    const cfg = {
-      apiBase,
-      uid: '168149806501',
-      token: 'd670d77fdbe840eeac8fe439bacbb095',
-    }
+  await page.addInitScript((cfg: { apiBase: string; uid: string; token: string }) => {
     localStorage.setItem('settings', JSON.stringify(cfg))
-  }, 'https://hj2606029d3.top')
+  }, { apiBase: E2E.mirrorDomain, uid: E2E.uid, token: E2E.token })
 
   // Collect console errors
   const consoleErrors: string[] = []
@@ -100,6 +96,8 @@ async function debugTopicPage(page: Page) {
 }
 
 test.describe('Debug topic 2213238 rendering issues', () => {
+  test.skip(!E2E.uid || !E2E.token, '需先配置 E2E_UID / E2E_TOKEN')
+
   test('full page rendering analysis', async ({ page }) => {
     const result = await debugTopicPage(page)
 
