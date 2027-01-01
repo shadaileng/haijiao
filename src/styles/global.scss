@@ -181,6 +181,21 @@ body {
   aspect-ratio: 16 / 9;
   margin: auto;
 }
+.hv-video-notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffd666;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .hv-img-view {
   width: 90%;
   max-height: 90vh;

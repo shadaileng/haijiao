@@ -1,6 +1,8 @@
 declare module 'dplayer' {
   export default class DPlayer {
+    video: HTMLVideoElement
     constructor(options: any)
+    on(event: string, handler: (...args: any[]) => void): void
     play(): void
     pause(): void
     destroy(): void

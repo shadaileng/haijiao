@@ -22,14 +22,16 @@ const overlay = reactive({
   show: false,
   img: '',
   video: false,
+  videoNotice: '',
   dplayer: null as any | null,
 })
 
-provide('overlay', (data: { overlayShow: boolean; overlayImg?: string; overlayVideo?: boolean; dplayer?: any }) => {
+provide('overlay', (data: { overlayShow: boolean; overlayImg?: string; overlayVideo?: boolean; dplayer?: any; videoNotice?: string }) => {
   overlay.show = data.overlayShow
   if (data.overlayImg) overlay.img = data.overlayImg
   if (data.overlayVideo) overlay.video = data.overlayVideo
   if (data.dplayer) overlay.dplayer = data.dplayer
+  if ('videoNotice' in data) overlay.videoNotice = data.videoNotice || ''
 })
 
 watch(() => overlay.show, (val) => {
@@ -39,6 +41,7 @@ watch(() => overlay.show, (val) => {
       overlay.dplayer = null
     }
     overlay.video = false
+    overlay.videoNotice = ''
     overlay.img = ''
   }
 })
@@ -67,6 +70,12 @@ watch(() => overlay.show, (val) => {
           class="hv-video-container"
           @click.stop
         />
+        <div
+          v-if="overlay.video && overlay.videoNotice"
+          class="hv-video-notice"
+        >
+          {{ overlay.videoNotice }}
+        </div>
       </div>
     </van-overlay>
   </div>

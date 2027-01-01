@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.6] - 2027-01-01
+
+### Fixed
+
+- 视频播放解密/解析链接失效时回退 30 秒预览，并在播放器顶部标注「解密失败，30s预览」，限制播放和拖动不超过 30 秒
+
 ## [1.38.5] - 2026-12-31
 
 ### Fixed

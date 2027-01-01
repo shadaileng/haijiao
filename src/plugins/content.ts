@@ -315,29 +315,81 @@ const vContent: Directive = {
               const videoDiv = img.closest('.hv-video-div') as HTMLElement | null
               const keyPath = (videoDiv?.getAttribute('key-path') || '') === 'undefined' ? '' : (videoDiv?.getAttribute('key-path') || '')
 
-              handleClick?.({ overlayShow: true, overlayVideo: true })
+              const target = img as HTMLImageElement
+
+              handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: '' })
               const wasmP = getWasmInstance()
-              loadVideoSrc(String(atta.id), String(topicId), 'normal1')
-                .then((data: any) => {
-                  if (!sale || sale.buyIndex > 0) return data.remoteUrl
-                  return resolveRealUrl(data.remoteUrl)
-                })
-                .then(async (fullUrl: string) => {
-                  const [wasm, wrapKey] = await Promise.all([wasmP, getWrapKey(fullUrl)])
-                  const target = img as HTMLImageElement
-                  if (player) {
-                    player.destroy()
-                    player = null
-                  }
-                  player = new DPlayer({
-                    container: document.querySelector('.hv-video-container') as HTMLElement,
+
+              let fallbackUrl = ''
+              let fallbackUsed = false
+              let playbackSession = 0
+              let activeHls: Hls | null = null
+
+              function clearPlayer() {
+                if (activeHls) {
+                  try { activeHls.destroy() } catch { /* ignore */ }
+                  activeHls = null
+                }
+                if (player) {
+                  try { player.destroy() } catch { /* ignore */ }
+                  player = null
+                }
+              }
+
+              function handlePlaybackError(session: number, err: any) {
+                if (session !== playbackSession) return
+                if (!fallbackUsed && fallbackUrl) {
+                  fallbackUsed = true
+                  console.warn('video decrypt/play failed, fallback to 30s preview:', err)
+                  void startPlayback(fallbackUrl, {
+                    previewLimit: 30,
+                    notice: '解密失败，30s预览',
+                  })
+                  return
+                }
+                console.error('video playback failed:', err)
+                showToast({ message: '视频加载失败', type: 'fail' })
+                handleClick?.({ overlayShow: false })
+              }
+
+              async function startPlayback(
+                url: string,
+                options: { previewLimit?: number; notice?: string } = {}
+              ) {
+                const session = ++playbackSession
+                const previewLimit = options.previewLimit || 0
+                clearPlayer()
+                handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: options.notice || '' })
+
+                try {
+                  const [wasm, wrapKey] = await Promise.all([
+                    wasmP.catch((err) => {
+                      console.warn('wasm load failed:', err)
+                      return null
+                    }),
+                    getWrapKey(url),
+                  ])
+                  if (session !== playbackSession) return
+                  const container = document.querySelector('.hv-video-container') as HTMLElement | null
+                  if (!container) throw new Error('video container not found')
+
+                  const dp = new DPlayer({
+                    container,
                     screenshot: true,
                     video: {
-                      url: fullUrl,
+                      url,
                       pic: target.src,
                       type: 'customHls',
                       customType: {
                         customHls: (video: HTMLVideoElement) => {
+                          const onHlsError = (hls: Hls) => {
+                            activeHls = hls
+                            hls.on(Hls.Events.ERROR, (_event: any, data: any) => {
+                              if (!data?.fatal || session !== playbackSession) return
+                              handlePlaybackError(session, data)
+                            })
+                          }
+
                           if (wasm && wrapKey) {
                             const DefaultLoader = (Hls as any).DefaultConfig.loader
                             class WasmM3u8Loader {
@@ -349,13 +401,19 @@ const vContent: Directive = {
                                 const isPlaylist = (context.type === 'manifest' || context.type === 'level') && context.url?.includes('.m3u8')
                                 if (isPlaylist) {
                                   fetch(context.url)
-                                    .then(r => r.text())
+                                    .then(r => {
+                                      if (!r.ok) throw new Error(`playlist HTTP ${r.status}`)
+                                      return r.text()
+                                    })
                                     .then(text => {
                                       const keyMatch = text.match(/URI="([^"]+\.key)"/)
                                       if (keyMatch) {
                                         const keyUrl = new URL(keyMatch[1], context.url).href
                                         return fetch(keyUrl)
-                                          .then(r => r.arrayBuffer())
+                                          .then(r => {
+                                            if (!r.ok) throw new Error(`key HTTP ${r.status}`)
+                                            return r.arrayBuffer()
+                                          })
                                           .then(keyBuf => {
                                             const decrypted = decryptWasmKey(wasm!, wrapKey!, keyBuf)
                                             const bytes = new Uint8Array(decrypted)
@@ -371,10 +429,15 @@ const vContent: Directive = {
                                               null
                                             )
                                           })
+                                          .catch(err => {
+                                            if (session === playbackSession) handlePlaybackError(session, err)
+                                          })
                                       }
                                       return this.defaultLoader.load(context, config, callbacks)
                                     })
-                                    .catch(() => this.defaultLoader.load(context, config, callbacks))
+                                    .catch(err => {
+                                      if (session === playbackSession) handlePlaybackError(session, err)
+                                    })
                                   return
                                 }
                                 this.defaultLoader.load(context, config, callbacks)
@@ -384,10 +447,12 @@ const vContent: Directive = {
                               get stats() { return this.defaultLoader.stats }
                             }
                             const hls = new Hls({ loader: WasmM3u8Loader as any })
+                            onHlsError(hls)
                             hls.loadSource(video.src)
                             hls.attachMedia(video)
                           } else {
                             const hls = new Hls()
+                            onHlsError(hls)
                             if (keyPath) {
                               hls.on(Hls.Events.MANIFEST_PARSED, (_event, manifestData) => {
                                 const fragments = manifestData.levels[0]?.details?.fragments
@@ -411,7 +476,7 @@ const vContent: Directive = {
                             hls.attachMedia(video)
                           }
                           video.play().catch((err) => {
-                            if (err?.message?.includes('interrupted by a call to pause')) return
+                            if (err?.message?.includes('interrupted by')) return
                             console.warn('video play failed:', err.message || err)
                             showToast('视频播放失败')
                           })
@@ -419,8 +484,54 @@ const vContent: Directive = {
                       },
                     },
                   })
+                  player = dp
+                  if (session !== playbackSession) {
+                    clearPlayer()
+                    return
+                  }
+                  if (previewLimit > 0) {
+                    const enforceLimit = () => {
+                      if (!dp.video) return
+                      if (dp.video.currentTime >= previewLimit) {
+                        dp.video.pause()
+                        if (dp.video.currentTime > previewLimit) {
+                          dp.video.currentTime = previewLimit
+                        }
+                      }
+                    }
+                    dp.on('timeupdate', enforceLimit)
+                    dp.video?.addEventListener('seeking', enforceLimit)
+                  }
+                  handleClick?.({ overlayShow: true, overlayVideo: true, dplayer: dp })
+                } catch (err) {
+                  handlePlaybackError(session, err)
+                }
+              }
 
-                  handleClick?.({ overlayShow: true, overlayVideo: true, dplayer: player })
+              loadVideoSrc(String(atta.id), String(topicId), 'normal1')
+                .then(async (data: any) => {
+                  const rawUrl = String(data?.remoteUrl || '')
+                  if (!rawUrl) throw new Error('video remoteUrl is empty')
+                  fallbackUrl = rawUrl
+                  let playUrl = rawUrl
+                  let playbackOptions: { previewLimit?: number; notice?: string } = {}
+
+                  if (sale && sale.buyIndex <= 0) {
+                    try {
+                      const resolved = await resolveRealUrl(rawUrl)
+                      if (resolved && resolved !== rawUrl) {
+                        playUrl = resolved
+                      } else {
+                        fallbackUsed = true
+                        playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                      }
+                    } catch (err) {
+                      console.warn('resolve video url failed, fallback to 30s preview:', err)
+                      fallbackUsed = true
+                      playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                    }
+                  }
+                  await startPlayback(playUrl, playbackOptions)
                 })
                 .catch((err: any) => {
                   console.error('load video error:', err)
