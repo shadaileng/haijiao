@@ -120,6 +120,53 @@ export async function getVideoLines(attachmentId: string | number): Promise<Vide
   return request({ url: '/topic/att/' + attachmentId })
 }
 
+// tsN.* → 0tsN.*：完整索引需在 0ts 域名下取 key 才能解密分片
+export function toZeroTsUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    if (/^ts\d+\./.test(u.hostname) && !/^0ts\d+\./.test(u.hostname)) {
+      u.hostname = '0' + u.hostname
+      return u.href
+    }
+  } catch {
+    // 非法 URL 原样返回
+  }
+  return url
+}
+
+// 通行证法：以免费帖（设置页可配置 freeTopicId）作为 resource_id 换取完整视频索引
+// 新格式帖的分片名为内容哈希，分片名反推（resolveRealUrl）无效，需走此方案
+export async function unlockVideoUrl(
+  attachmentId: string | number,
+  topicId: string | number
+): Promise<string | null> {
+  const settings = useSettingsStore()
+  if (!settings.isLoggedIn || !settings.freeTopicId) return null
+  if (Number(topicId) === Number(settings.freeTopicId)) return null
+  try {
+    const data = await request<any>({
+      url: '/attachment',
+      method: 'POST',
+      body: {
+        id: Number(attachmentId),
+        resource_id: Number(settings.freeTopicId),
+        resource_type: 'topic',
+        line: 'normal1',
+      },
+      headers: {
+        'X-User-Id': settings.uid,
+        'X-User-Token': settings.token,
+      },
+    })
+    const fullUrl = String(data?.remoteUrl || '')
+    if (!fullUrl || fullUrl.includes('_preview')) return null
+    return toZeroTsUrl(fullUrl)
+  } catch (e) {
+    console.warn('unlock video url failed:', e)
+    return null
+  }
+}
+
 // 解析 preview.m3u8 → 完整视频 URL
 // 参考 haijiao.py:getRealUrl (docs/reference/haijiao_download/haijiao.py:168-180)
 export async function resolveRealUrl(previewUrl: string): Promise<string> {

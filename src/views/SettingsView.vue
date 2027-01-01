@@ -15,6 +15,24 @@ const userStore = useUserStore()
 const { showDialog, mirrorUrl, mirrorDisplay, openConfig, saveConfig } = useMirrorConfig()
 const { copy } = useClipboard()
 
+const showFreeTopicDialog = ref(false)
+const freeTopicIdInput = ref('')
+
+function openFreeTopicConfig() {
+  freeTopicIdInput.value = String(settings.freeTopicId)
+  showFreeTopicDialog.value = true
+}
+
+function saveFreeTopicId() {
+  const id = Number(freeTopicIdInput.value.trim())
+  if (!Number.isInteger(id) || id <= 0) {
+    showToast('请输入有效的帖子 ID')
+    return
+  }
+  settings.setFreeTopicId(id)
+  showSuccessToast('通行证帖已更新')
+}
+
 const currentUser = ref<any>(null)
 const loadingUser = ref(settings.isLoggedIn)
 
@@ -175,6 +193,7 @@ async function handlePasteCredentials() {
 
     <van-cell-group inset class="source-group">
       <van-cell title="镜像源（数据源地址）" :value="mirrorDisplay()" is-link @click="openConfig" />
+      <van-cell title="通行证帖 ID" :value="String(settings.freeTopicId)" is-link @click="openFreeTopicConfig" />
       <van-cell title="数据来源">
         <template #label>
           <div>{{ settings.apiBase }}</div>
@@ -185,6 +204,10 @@ async function handlePasteCredentials() {
 
     <van-dialog v-model:show="showDialog" title="配置镜像源" @confirm="saveConfig" show-cancel-button>
       <van-field v-model="mirrorUrl" placeholder="https://你的镜像域名" clearable label="地址" label-width="60px" />
+    </van-dialog>
+
+    <van-dialog v-model:show="showFreeTopicDialog" title="配置通行证帖 ID" @confirm="saveFreeTopicId" show-cancel-button>
+      <van-field v-model="freeTopicIdInput" placeholder="免费帖 ID，如 376995" clearable label="帖 ID" label-width="70px" type="digit" />
     </van-dialog>
   </div>
 </template>

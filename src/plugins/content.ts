@@ -1,6 +1,6 @@
 import type { App, Directive } from 'vue'
 import { Attachment } from '@/types'
-import { loadVideoSrc, resolveRealUrl } from '@/api/request'
+import { loadVideoSrc, resolveRealUrl, unlockVideoUrl } from '@/api/request'
 import { imageLoader } from '@/utils/imageLoader'
 import { renderEmoji } from '@/utils/emoji'
 import { LOADING_URL } from '@/utils/constant'
@@ -528,8 +528,12 @@ const vContent: Directive = {
                     playbackOptions = { notice: '解密失败，播放预览视频' }
                   } else if (sale && sale.buyIndex <= 0) {
                     try {
-                      const resolved = await resolveRealUrl(rawUrl)
+                      let resolved: string | null = await unlockVideoUrl(atta.id, topicId)
                       if (!isActive()) return
+                      if (!resolved) {
+                        resolved = await resolveRealUrl(rawUrl)
+                        if (!isActive()) return
+                      }
                       if (resolved && resolved !== rawUrl) {
                         const checkResp = await fetch(resolved)
                         const checkText = await checkResp.text()

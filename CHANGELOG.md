@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.39.0] - 2027-01-01
+
+### Added
+
+- 视频解锁支持免费帖通行证法：以免费帖 ID 作为 `resource_id` 调用 `/api/attachment` 换取完整视频索引，并将 m3u8 域名 `tsN.*` 改写为 `0tsN.*` 以获取可解密分片的 key
+- 设置页新增「通行证帖 ID」配置项（默认 `376995`，持久化到 `settings.freeTopicId`），可像镜像源一样自定义
+
+### Changed
+
+- 付费未购视频播放解析改为「通行证法 → 分片名反推」双管线，通行证法失败时回退旧反推方案
+
 ## [1.38.13] - 2027-01-01
 
 ### Fixed

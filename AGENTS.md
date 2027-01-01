@@ -54,7 +54,7 @@ src/
 ### 状态管理
 
 - 使用 Pinia，每个模块一个 store 文件
-- `stores/settings.ts`：镜像源 `apiBase`（默认 `https://haijiao.com`）、`uid`、`token`（持久化）
+- `stores/settings.ts`：镜像源 `apiBase`（默认 `https://haijiao.com`）、通行证帖 `freeTopicId`（默认 `376995`）、`uid`、`token`（持久化）
 - `stores/user.ts`：当前用户信息、关注列表缓存（持久化）
 - `stores/homepage.ts` / `stores/hot.ts`：用户主页 / 热门帖子缓存（持久化）
 - 持久化统一使用 `pinia-plugin-persistedstate` → localStorage
@@ -66,6 +66,7 @@ src/
 - 配置了自定义镜像源时，请求携带 `X-Backend` 头告知 Worker 代理目标
 - 支持 Base64 多层加密数据自动解密（兼容 1/2/3 层）
 - 视频地址经 `/api/attachment` 解析，`X-User-Id`/`X-User-Token` 由 settings store 提供
+- 完整视频解锁：`unlockVideoUrl()` 通行证法（`resource_id = settings.freeTopicId`，需登录态）+ `toZeroTsUrl()` 将 `tsN.*` 改为 `0tsN.*`，失败回退 `resolveRealUrl()` 分片名反推
 - `request()` 函数对所有 API 响应执行 `toCamelCase()` 转换，snake_case 字段自动映射为 camelCase
 - 错误统一抛出 Error 对象
 - 组件可通过 `inject('$api')` 获取 wxt 风格 api 对象（topic/hot/search/follow/...）
@@ -83,7 +84,7 @@ src/
 |------|------|
 | `src/main.ts` | 应用入口，注册 pinia(持久化)/router/vant/指令插件 |
 | `src/router/index.ts` | 路由定义，10 条路由，TabBar meta，scrollBehavior |
-| `src/stores/settings.ts` | 镜像源 apiBase / uid / token（持久化） |
+| `src/stores/settings.ts` | 镜像源 apiBase / 通行证帖 freeTopicId / uid / token（持久化） |
 | `src/stores/user.ts` | 当前用户、关注列表缓存（持久化） |
 | `src/api/request.ts` | HTTP 请求封装、加密处理、toCamelCase、视频/登录、api 对象 |
 | `src/utils/transform.ts` | `toCamelCase()` snake_case → camelCase 转换器 |
@@ -121,7 +122,7 @@ pnpm run cf:deploy    # 部署到 Cloudflare Workers
 | `/follow/:userId?` | FollowView | 关注列表 |
 | `/search` | SearchView | 搜索 |
 | `/login` | LoginView | 登录 |
-| `/settings` | SettingsView | 镜像源/uid/token/当前用户 |
+| `/settings` | SettingsView | 镜像源/通行证帖/uid/token/当前用户 |
 | `/image-viewer` | ImageViewerView | 图片查看 |
 
 ## 参考项目

@@ -54,7 +54,7 @@ haijiao/
 │   │   ├── index.ts       # 接口类型声明
 │   │   └── shims.d.ts    # dplayer / .vue 模块声明
 │   ├── stores/            # Pinia 模块化状态
-│   │   ├── settings.ts    # 镜像源 apiBase / uid / token（持久化）
+│   │   ├── settings.ts    # 镜像源 apiBase / 通行证帖 freeTopicId / uid / token（持久化）
 │   │   ├── user.ts        # 当前用户、关注列表缓存（持久化）
 │   │   ├── homepage.ts    # 用户主页信息/帖子缓存
 │   │   └── hot.ts         # 热门帖子缓存
@@ -86,7 +86,7 @@ haijiao/
 │   │   ├── FollowView.vue  # 关注列表页
 │   │   ├── SearchView.vue  # 搜索页（keep-alive）
 │   │   ├── LoginView.vue   # 登录页
-│   │   ├── SettingsView.vue # 设置页（镜像源/uid/token/当前用户）
+│   │   ├── SettingsView.vue # 设置页（镜像源/通行证帖/uid/token/当前用户）
 │   │   └── ImageViewerView.vue # 图片查看页
 │   └── router/            # 路由配置
 │       └── index.ts       # 路由定义 + scrollBehavior
@@ -140,6 +140,12 @@ X-User-Token: {token}
 ### 镜像源 / 数据源（X-Backend）
 
 在设置页「镜像源（数据源地址）」填写后台提供的、国内可访问的镜像域名（如 `https://your-mirror.com`），前端请求会带上 `X-Backend: <地址>`，Worker 据此将 `/api/**` 代理到该镜像源；未配置时回退 `HAIJIAO_API_BASE` 环境变量（默认 `haijiao.com`，国内不可达，仅作兜底）。
+
+### 视频解锁（通行证帖）
+
+新格式帖子（分片名为内容哈希）无法用分片名反推完整索引，改用「免费帖通行证法」：以一条免费帖 ID 作为 `resource_id` 调 `POST /api/attachment` 换取完整 m3u8，再把 host `tsN.*` 改写为 `0tsN.*`（该域名才有可解密分片的 key）。需要有效登录态。
+
+在设置页「通行证帖 ID」可配置该免费帖（默认 `376995`，持久化到 `settings.freeTopicId`）；解析失败时自动回退旧的反推方案。详见 `docs/plans/36-视频解锁方式演进.md`。
 
 ### snake_case → camelCase 自动转换
 
