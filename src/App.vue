@@ -3,6 +3,7 @@ import { RouterView, useRoute } from 'vue-router'
 import { ref, reactive, watch, provide } from 'vue'
 import TabBar from '@/components/common/TabBar.vue'
 import GlobalLoading from '@/components/common/GlobalLoading.vue'
+import { cancelVideoPlayback } from '@/plugins/content'
 
 const route = useRoute()
 const active = ref('hot')
@@ -27,12 +28,18 @@ const overlay = reactive({
 })
 
 provide('overlay', (data: { overlayShow: boolean; overlayImg?: string; overlayVideo?: boolean; dplayer?: any; videoNotice?: string }) => {
+  if (!data.overlayShow) cancelVideoPlayback()
   overlay.show = data.overlayShow
   if (data.overlayImg) overlay.img = data.overlayImg
   if (data.overlayVideo) overlay.video = data.overlayVideo
   if (data.dplayer) overlay.dplayer = data.dplayer
   if ('videoNotice' in data) overlay.videoNotice = data.videoNotice || ''
 })
+
+const closeOverlay = () => {
+  cancelVideoPlayback()
+  overlay.show = false
+}
 
 watch(() => overlay.show, (val) => {
   if (!val) {
@@ -57,7 +64,7 @@ watch(() => overlay.show, (val) => {
     <TabBar v-if="route.meta?.showTabBar" />
     <GlobalLoading />
     <van-back-top />
-    <van-overlay :show="overlay.show" @click="overlay.show = false">
+    <van-overlay :show="overlay.show" @click="closeOverlay">
       <div class="overlay-wrapper">
         <img
           v-if="overlay.img"

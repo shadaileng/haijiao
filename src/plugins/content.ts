@@ -11,6 +11,11 @@ import router from '@/router'
 import { showToast } from 'vant'
 
 let player: DPlayer | null = null
+let activeVideoSession = 0
+
+export function cancelVideoPlayback() {
+  activeVideoSession++
+}
 
 let wasmInstance: WebAssembly.Instance | null = null
 let wasmPromise: Promise<WebAssembly.Instance> | null = null
@@ -323,6 +328,8 @@ const vContent: Directive = {
               const keyPath = (videoDiv?.getAttribute('key-path') || '') === 'undefined' ? '' : (videoDiv?.getAttribute('key-path') || '')
 
               const target = img as HTMLImageElement
+              const videoSessionId = ++activeVideoSession
+              const isActive = () => videoSessionId === activeVideoSession
 
               handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: '' })
               const wasmP = getWasmInstance()
@@ -344,7 +351,7 @@ const vContent: Directive = {
               }
 
               function handlePlaybackError(session: number, err: any) {
-                if (session !== playbackSession) return
+                if (session !== playbackSession || !isActive()) return
                 if (!fallbackUsed && fallbackUrl) {
                   fallbackUsed = true
                   console.warn('video decrypt/play failed, fallback to preview:', getErrorMessage(err))
@@ -362,6 +369,7 @@ const vContent: Directive = {
                 url: string,
                 options: { notice?: string } = {}
               ) {
+                if (!isActive()) return
                 const session = ++playbackSession
                 clearPlayer()
                 handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: options.notice || '' })
@@ -374,7 +382,7 @@ const vContent: Directive = {
                     }),
                     getWrapKey(url),
                   ])
-                  if (session !== playbackSession) return
+                  if (session !== playbackSession || !isActive()) return
                   const container = document.querySelector('.hv-video-container') as HTMLElement | null
                   if (!container) throw new Error('video container not found')
 
@@ -481,6 +489,7 @@ const vContent: Directive = {
                           }
                           video.play().catch((err) => {
                             if (err?.message?.includes('interrupted by')) return
+                            if (!isActive()) return
                             console.warn('video play failed:', getErrorMessage(err))
                             showToast('视频播放失败')
                           })
@@ -489,7 +498,7 @@ const vContent: Directive = {
                     },
                   })
                   player = dp
-                  if (session !== playbackSession) {
+                  if (session !== playbackSession || !isActive()) {
                     clearPlayer()
                     return
                   }
@@ -505,6 +514,7 @@ const vContent: Directive = {
                   return null
                 })
                 .then(async (data: any) => {
+                  if (!isActive()) return
                   const apiUrl = String(data?.remoteUrl || '')
                   const attachmentUrl = String(atta.remoteUrl || '')
                   const rawUrl = apiUrl || attachmentUrl
@@ -519,9 +529,11 @@ const vContent: Directive = {
                   } else if (sale && sale.buyIndex <= 0) {
                     try {
                       const resolved = await resolveRealUrl(rawUrl)
+                      if (!isActive()) return
                       if (resolved && resolved !== rawUrl) {
                         const checkResp = await fetch(resolved)
                         const checkText = await checkResp.text()
+                        if (!isActive()) return
                         if (!checkResp.ok || !checkText.includes('#EXTM3U')) {
                           throw new Error(`resolved video unavailable: HTTP ${checkResp.status}`)
                         }
@@ -531,6 +543,7 @@ const vContent: Directive = {
                         playbackOptions = { notice: '解密失败，播放预览视频' }
                       }
                     } catch (err) {
+                      if (!isActive()) return
                       console.warn('resolve video url failed, fallback to preview:', getErrorMessage(err))
                       fallbackUsed = true
                       playbackOptions = { notice: '解密失败，播放预览视频' }
@@ -539,6 +552,7 @@ const vContent: Directive = {
                   await startPlayback(playUrl, playbackOptions)
                 })
                 .catch((err: any) => {
+                  if (!isActive()) return
                   console.error('load video error:', getErrorMessage(err))
                   showToast({ message: '视频加载失败', type: 'fail' })
                   handleClick?.({ overlayShow: false })
