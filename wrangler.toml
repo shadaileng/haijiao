@@ -9,7 +9,7 @@ logs = { enabled = true }
 directory = "./dist"
 binding = "ASSETS"
 html_handling = "none"
-serve_directly = false
+run_worker_first = true
 
 [vars]
 HAIJIAO_API_BASE = "https://haijiao.com"
