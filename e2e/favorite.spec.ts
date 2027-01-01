@@ -17,14 +17,19 @@ test.describe('帖子收藏功能', () => {
     await firstTopic.click()
     await page.waitForTimeout(3000)
     await page.waitForSelector('.hv-topic-state', { timeout: 20000 })
-    const favoriteBtn = page.locator('.hv-topic-state .van-icon').last()
+    const favoriteBtn = page
+      .locator('.hv-topic-state')
+      .filter({ has: page.locator('.van-icon-star, .van-icon-star-o') })
     await expect(favoriteBtn).toBeVisible()
   })
 
   test('收藏按钮点击切换状态', async ({ page }) => {
     const apiRequests: string[] = []
     page.on('request', (req) => {
-      if (req.url().includes('/api/favorite')) {
+      if (
+        req.url().includes('/api/favorite/favorite') ||
+        /\/api\/favorite\/(v2\/)?(add|delete)/.test(req.url())
+      ) {
         apiRequests.push(req.url())
       }
     })
@@ -40,7 +45,9 @@ test.describe('帖子收藏功能', () => {
 
     await page.waitForSelector('.hv-topic-state', { timeout: 20000 })
 
-    const favoriteCol = page.locator('.hv-topic-state').last()
+    const favoriteCol = page
+      .locator('.hv-topic-state')
+      .filter({ has: page.locator('.van-icon-star, .van-icon-star-o') })
     await expect(favoriteCol).toBeVisible()
 
     const favoriteIcon = favoriteCol.locator('.van-icon')
@@ -48,15 +55,22 @@ test.describe('帖子收藏功能', () => {
     const wasFavorite = beforeClass?.includes('favorite-active') ?? false
 
     await favoriteCol.click()
-    await page.waitForTimeout(3000)
 
-    const afterClass = await favoriteIcon.getAttribute('class')
-    const isFavorite = afterClass?.includes('favorite-active') ?? false
+    // 账号有多个收藏夹时会弹出选择弹窗，选中第一个收藏夹完成收藏
+    const folderItem = page.locator('.van-action-sheet__item').first()
+    try {
+      await folderItem.waitFor({ state: 'visible', timeout: 2000 })
+      await folderItem.click()
+    } catch {
+      // 未弹窗（取消收藏或仅有一个收藏夹）则直接继续
+    }
 
-    expect(isFavorite).toBe(!wasFavorite)
+    await expect
+      .poll(async () => ((await favoriteIcon.getAttribute('class')) || '').includes('favorite-active'), { timeout: 10000 })
+      .toBe(!wasFavorite)
     expect(apiRequests.length).toBe(2)
     expect(apiRequests[0]).toContain('/api/favorite/favorite')
-    expect(apiRequests[1]).toMatch(/\/api\/favorite\/(add|delete)/)
+    expect(apiRequests[1]).toMatch(/\/api\/favorite\/(v2\/)?(add|delete)/)
   })
 
   test('设置页显示收藏入口', async ({ page }) => {

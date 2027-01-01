@@ -4,14 +4,12 @@ import { noMirror } from './helpers'
 
 test.describe('公开页冒烟', () => {
   test.skip(noMirror, '需先在 e2e/config.ts 填入 mirrorDomain（可用镜像域名）')
+  test.skip(!E2E.uid || !E2E.token, '需先配置 E2E_UID / E2E_TOKEN')
 
   test.beforeEach(async ({ context }) => {
-    await context.addInitScript((apiBase: string) => {
-      const raw = localStorage.getItem('settings')
-      const cfg = raw ? JSON.parse(raw) : {}
-      cfg.apiBase = apiBase
+    await context.addInitScript((cfg: { apiBase: string; uid: string; token: string }) => {
       localStorage.setItem('settings', JSON.stringify(cfg))
-    }, E2E.mirrorDomain)
+    }, { apiBase: E2E.mirrorDomain, uid: E2E.uid, token: E2E.token })
   })
 
   test('热门列表渲染', async ({ page }) => {

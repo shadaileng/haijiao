@@ -5,8 +5,11 @@ test.skip(!E2E.uid, '需先配置 E2E_UID')
 
 test('查找原站收藏列表入口', async ({ page }) => {
   // Go to user profile page
-  await page.goto(`${E2E.mirrorDomain}/homepage/${E2E.uid}`)
-  await page.waitForLoadState('networkidle')
+  await page.goto(`${E2E.mirrorDomain}/homepage/${E2E.uid}`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 30000,
+  })
+  await page.waitForTimeout(3000)
 
   // Get all clickable elements and their text
   const clickableItems = await page.$$eval('[class*="cell"], [class*="tab"], [class*="menu"], a, button, [role="tab"]', els =>

@@ -1,4 +1,18 @@
+import fs from 'node:fs'
 import { defineConfig } from '@playwright/test'
+
+function resolveChromePath(): string | undefined {
+  const candidates = [
+    process.env.PLAYWRIGHT_CHROME_PATH,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ]
+  return candidates.find((p): p is string => !!p && fs.existsSync(p))
+}
+
+const chromePath = resolveChromePath()
 
 export default defineConfig({
   testDir: './e2e',
@@ -11,9 +25,7 @@ export default defineConfig({
     headless: true,
     navigationTimeout: 20000,
     actionTimeout: 10000,
-    launchOptions: {
-      executablePath: '/usr/bin/google-chrome',
-    },
+    launchOptions: chromePath ? { executablePath: chromePath } : {},
   },
   webServer: {
     command: 'npm run dev',
