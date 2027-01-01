@@ -96,6 +96,10 @@ function decryptWasmKey(wasm: WebAssembly.Instance, wrapKey: Uint8Array, encrypt
   return decrypted.buffer as ArrayBuffer
 }
 
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 function formatCount(n: number): string {
   if (n >= 10000) return (n / 10000).toFixed(1) + 'w'
   if (n >= 1000) return (n / 1000).toFixed(1) + 'k'
@@ -245,7 +249,7 @@ const vContent: Directive = {
               status: 1,
             } as Attachment
           } catch (e) {
-            console.warn('sell video load failed:', e)
+            console.warn('sell video load failed:', getErrorMessage(e))
           }
         }
       }
@@ -343,14 +347,14 @@ const vContent: Directive = {
                 if (session !== playbackSession) return
                 if (!fallbackUsed && fallbackUrl) {
                   fallbackUsed = true
-                  console.warn('video decrypt/play failed, fallback to 30s preview:', err)
+                  console.warn('video decrypt/play failed, fallback to 30s preview:', getErrorMessage(err))
                   void startPlayback(fallbackUrl, {
                     previewLimit: 30,
                     notice: '解密失败，30s预览',
                   })
                   return
                 }
-                console.error('video playback failed:', err)
+                console.error('video playback failed:', getErrorMessage(err))
                 showToast({ message: '视频加载失败', type: 'fail' })
                 handleClick?.({ overlayShow: false })
               }
@@ -367,7 +371,7 @@ const vContent: Directive = {
                 try {
                   const [wasm, wrapKey] = await Promise.all([
                     wasmP.catch((err) => {
-                      console.warn('wasm load failed:', err)
+                      console.warn('wasm load failed:', getErrorMessage(err))
                       return null
                     }),
                     getWrapKey(url),
@@ -424,7 +428,6 @@ const vContent: Directive = {
                                             bytes.forEach(b => binary += String.fromCharCode(b))
                                             const b64 = btoa(binary)
                                             const newText = text.replace(/URI="[^"]+\.key"/, `URI="data:application/octet-stream;base64,${b64}"`)
-                                            console.log('[wasm] decrypted key, replacing m3u8 URI')
                                             callbacks.onSuccess(
                                               { url: context.url, data: newText },
                                               { total: newText.length, loaded: newText.length, aborted: false, retry: 0, chunkCount: 0, bwEstimate: 0, loading: {} as any, parsing: {} as any, buffering: {} as any },
@@ -480,7 +483,7 @@ const vContent: Directive = {
                           }
                           video.play().catch((err) => {
                             if (err?.message?.includes('interrupted by')) return
-                            console.warn('video play failed:', err.message || err)
+                            console.warn('video play failed:', getErrorMessage(err))
                             showToast('视频播放失败')
                           })
                         },
@@ -513,7 +516,7 @@ const vContent: Directive = {
 
               loadVideoSrc(String(atta.id), String(topicId), 'normal1')
                 .catch((err: any) => {
-                  console.warn('load video src failed, fallback to attachment preview:', err)
+                  console.warn('load video src failed, fallback to attachment preview:', getErrorMessage(err))
                   return null
                 })
                 .then(async (data: any) => {
@@ -543,7 +546,7 @@ const vContent: Directive = {
                         playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
                       }
                     } catch (err) {
-                      console.warn('resolve video url failed, fallback to 30s preview:', err)
+                      console.warn('resolve video url failed, fallback to 30s preview:', getErrorMessage(err))
                       fallbackUsed = true
                       playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
                     }
@@ -551,7 +554,7 @@ const vContent: Directive = {
                   await startPlayback(playUrl, playbackOptions)
                 })
                 .catch((err: any) => {
-                  console.error('load video error:', err)
+                  console.error('load video error:', getErrorMessage(err))
                   showToast({ message: '视频加载失败', type: 'fail' })
                   handleClick?.({ overlayShow: false })
                 })
@@ -573,7 +576,7 @@ const vContent: Directive = {
       })
 
     })().catch((err) => {
-      console.error('[v-content] render error:', err)
+      console.error('[v-content] render error:', getErrorMessage(err))
     })
   },
   unmounted(el: HTMLDivElement) {
