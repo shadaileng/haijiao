@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.7] - 2027-01-01
+
+### Fixed
+
+- 补全视频解密失败预览回退：解析出的完整视频地址返回 404/无效内容时先校验再回退；`/api/attachment` 失败或返回空数据时使用帖子附件自带的预览地址回退并标注「解密失败，30s预览」；修复空视频附件导致的渲染异常
+
 ## [1.38.6] - 2027-01-01
 
 ### Fixed

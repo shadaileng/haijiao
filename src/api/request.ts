@@ -145,7 +145,8 @@ export async function getTopicWithVideo(topicId: string | number): Promise<any> 
     data.attachments.map(async (item: any) => {
       if (item.category === 'video') {
         try {
-          return await loadVideoSrc(item.id, topicId)
+          const data = await loadVideoSrc(item.id, topicId)
+          return data && typeof data === 'object' ? data : item
         } catch (e) {
           console.warn('video parse failed:', e)
           return item

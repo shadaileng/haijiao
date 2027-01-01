@@ -62,8 +62,11 @@ async function getWrapKey(m3u8Url: string): Promise<Uint8Array | null> {
   try {
     const wrapKeyUrl = m3u8Url.replace('.m3u8', '.jpg')
     const resp = await fetch(wrapKeyUrl)
-    const text = await resp.text()
-    const decoded = atob(text.trim())
+    if (!resp.ok) return null
+    const text = (await resp.text()).trim()
+    if (!text) return null
+    const decoded = atob(text)
+    if (!decoded.length) return null
     const buf = new Uint8Array(decoded.length)
     for (let i = 0; i < decoded.length; i++) buf[i] = decoded.charCodeAt(i)
     return buf
@@ -509,17 +512,31 @@ const vContent: Directive = {
               }
 
               loadVideoSrc(String(atta.id), String(topicId), 'normal1')
+                .catch((err: any) => {
+                  console.warn('load video src failed, fallback to attachment preview:', err)
+                  return null
+                })
                 .then(async (data: any) => {
-                  const rawUrl = String(data?.remoteUrl || '')
+                  const apiUrl = String(data?.remoteUrl || '')
+                  const attachmentUrl = String(atta.remoteUrl || '')
+                  const rawUrl = apiUrl || attachmentUrl
                   if (!rawUrl) throw new Error('video remoteUrl is empty')
                   fallbackUrl = rawUrl
                   let playUrl = rawUrl
                   let playbackOptions: { previewLimit?: number; notice?: string } = {}
 
-                  if (sale && sale.buyIndex <= 0) {
+                  if (!apiUrl) {
+                    fallbackUsed = true
+                    playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                  } else if (sale && sale.buyIndex <= 0) {
                     try {
                       const resolved = await resolveRealUrl(rawUrl)
                       if (resolved && resolved !== rawUrl) {
+                        const checkResp = await fetch(resolved)
+                        const checkText = await checkResp.text()
+                        if (!checkResp.ok || !checkText.includes('#EXTM3U')) {
+                          throw new Error(`resolved video unavailable: HTTP ${checkResp.status}`)
+                        }
                         playUrl = resolved
                       } else {
                         fallbackUsed = true
