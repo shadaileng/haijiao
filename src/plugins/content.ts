@@ -4,12 +4,18 @@ import { loadVideoSrc, resolveRealUrl } from '@/api/request'
 import { imageLoader } from '@/utils/imageLoader'
 import { renderEmoji } from '@/utils/emoji'
 import { LOADING_URL } from '@/utils/constant'
+import invalidDoorImg from '@/assets/invalid.png'
 import DPlayer from 'dplayer'
 import Hls from 'hls.js'
 import router from '@/router'
 import { showToast } from 'vant'
 
 let player: DPlayer | null = null
+let activeVideoSession = 0
+
+export function cancelVideoPlayback() {
+  activeVideoSession++
+}
 
 let wasmInstance: WebAssembly.Instance | null = null
 let wasmPromise: Promise<WebAssembly.Instance> | null = null
@@ -61,8 +67,11 @@ async function getWrapKey(m3u8Url: string): Promise<Uint8Array | null> {
   try {
     const wrapKeyUrl = m3u8Url.replace('.m3u8', '.jpg')
     const resp = await fetch(wrapKeyUrl)
-    const text = await resp.text()
-    const decoded = atob(text.trim())
+    if (!resp.ok) return null
+    const text = (await resp.text()).trim()
+    if (!text) return null
+    const decoded = atob(text)
+    if (!decoded.length) return null
     const buf = new Uint8Array(decoded.length)
     for (let i = 0; i < decoded.length; i++) buf[i] = decoded.charCodeAt(i)
     return buf
@@ -92,6 +101,10 @@ function decryptWasmKey(wasm: WebAssembly.Instance, wrapKey: Uint8Array, encrypt
   return decrypted.buffer as ArrayBuffer
 }
 
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 function formatCount(n: number): string {
   if (n >= 10000) return (n / 10000).toFixed(1) + 'w'
   if (n >= 1000) return (n / 1000).toFixed(1) + 'k'
@@ -115,6 +128,7 @@ const vContent: Directive = {
 
     const attas = buildAttaMap(attachments)
     const attachList: Attachment[] = Array.isArray(attachments) ? attachments : []
+    let extraAudioHtml = ''
 
     if (content.includes('<img') || content.includes('</video>') || content.includes('</audio>')) {
       content = content
@@ -142,6 +156,18 @@ const vContent: Directive = {
           content += `<img src="${LOADING_URL}" data-id="${attachImg[i].id}">`
         }
       }
+
+      // 内容中有音频时，补全缺失的音频附件
+      const audioCount = (content.match(/<\/audio>/gi) || []).length
+      const attachAudio = attachList.filter(a => a.category === 'audio')
+      if (audioCount !== attachAudio.length) {
+        for (let i = audioCount; i < attachAudio.length; i++) {
+          extraAudioHtml += `
+          <audio controls="controls" preload="none" data-id="${attachAudio[i].id}">
+            <source src="${attachAudio[i].remoteUrl}" type="audio/mpeg">
+          </audio>`
+        }
+      }
     } else if (attachList.length > 0) {
       for (const attachment of attachList) {
         if (attachment.category === 'video') {
@@ -152,7 +178,7 @@ const vContent: Directive = {
         } else if (attachment.category === 'images') {
           content += `<img src="${LOADING_URL}" data-id="${attachment.id}">`
         } else if (attachment.category === 'audio') {
-          content += `
+          extraAudioHtml += `
           <audio controls="controls" preload="none" data-id="${attachment.id}">
             <source src="${attachment.remoteUrl}" type="audio/mpeg">
           </audio>`
@@ -160,13 +186,21 @@ const vContent: Directive = {
       }
     }
 
+    // 有购买内容块时，音频放入购买块内展示；否则追加到正文末尾
+    if (extraAudioHtml && !content.includes('class="sell-btn"')) {
+      content += extraAudioHtml
+    }
+
     content = renderEmoji(content)
 
+    // 兼容 [[door] 与 [/door]door] 这类手写嵌套/漏括号的情况
+    content = content
+      .replace(/\[\[door\]/gi, '[door]')
+      .replace(/\[\/door\]\s*door\]/gi, '[/door][door]')
+
     // [door]{id}[/door] 解析
-    if (content.includes('[/door]')) {
-      for (const fragment of content.split('[/door]')) {
-        if (!fragment.includes('[door]')) continue
-        const doorId = fragment.split('[door]')[1]
+    if (content.includes('door]')) {
+      content = content.replace(/\[door\](\d+)\[\/door\]/gi, (_match: string, doorId: string) => {
         const doorData = Array.isArray(doors)
           ? doors.find((d: any) => d.type === 1 && String(d.id) === doorId)
           : null
@@ -179,22 +213,23 @@ const vContent: Directive = {
           const imgBlock = doorData.imgUrl
             ? `<div class="door-box-img"><img src="${LOADING_URL}" data-src="${doorData.imgUrl}" /></div>`
             : ''
-          const html = `<div class="door-box" data-door="${doorData.id}">
+          return `<div class="door-box" data-door="${doorData.id}">
             <div class="door-box-text">
               <h3>${doorData.title}</h3>
               <div class="door-stats">${stats}</div>
             </div>
             ${imgBlock}
           </div>`
-          content = content.replace(`[door]${doorId}[/door]`, html)
-        } else {
-          const label = doorData ? '传送门已失效' : '传送门'
-          content = content.replace(
-            `[door]${doorId}[/door]`,
-            `<span class="hv-door-span" data-door="${doorId}">[${label}]</span>`
-          )
         }
-      }
+        return `<div class="door-box door-box-invalid" data-door="${doorId}">
+          <div class="door-box-text">
+            <h3>传送门已失效！</h3>
+          </div>
+          <div class="door-box-img">
+            <img src="${invalidDoorImg}" alt="链接无效">
+          </div>
+        </div>`
+      })
     }
 
     // sell-btn HTML 解析 + 后续所有 DOM 操作（可能需异步预加载 sell 视频数据）
@@ -219,15 +254,16 @@ const vContent: Directive = {
               status: 1,
             } as Attachment
           } catch (e) {
-            console.warn('sell video load failed:', e)
+            console.warn('sell video load failed:', getErrorMessage(e))
           }
         }
       }
 
       // sell-btn HTML 解析
       if (content.includes('class="sell-btn"')) {
+        let audioInserted = false
         content = content.replace(
-          /<span\s+class="sell-btn"[^>]*>[\s\S]*?<\/span>/gi,
+          /<span\s+class="sell-btn"[^>]*>[\s\S]*?<\/span>\s*<\/span>/gi,
           () => {
             let html = '<div class="hjsell-container">'
             if (sale) {
@@ -247,16 +283,21 @@ const vContent: Directive = {
             } else {
               html += '<div class="hssell-title">此处为购买内容</div>'
             }
+            if (extraAudioHtml && !audioInserted) {
+              html += extraAudioHtml
+              audioInserted = true
+            }
             html += '</div>'
             return html
           }
         )
+        if (extraAudioHtml && !audioInserted) content += extraAudioHtml
       }
 
       el.innerHTML = content
 
       // door 点击导航
-      el.querySelectorAll<HTMLElement>('.door-box, .hv-door-span').forEach(doorEl => {
+      el.querySelectorAll<HTMLElement>('.door-box:not(.door-box-invalid), .hv-door-span').forEach(doorEl => {
         doorEl.addEventListener('click', () => {
           const pid = doorEl.dataset.door
           if (pid) router.push('/topic/' + pid)
@@ -286,29 +327,82 @@ const vContent: Directive = {
               const videoDiv = img.closest('.hv-video-div') as HTMLElement | null
               const keyPath = (videoDiv?.getAttribute('key-path') || '') === 'undefined' ? '' : (videoDiv?.getAttribute('key-path') || '')
 
-              handleClick?.({ overlayShow: true, overlayVideo: true })
+              const target = img as HTMLImageElement
+              const videoSessionId = ++activeVideoSession
+              const isActive = () => videoSessionId === activeVideoSession
+
+              handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: '' })
               const wasmP = getWasmInstance()
-              loadVideoSrc(String(atta.id), String(topicId), 'normal1')
-                .then((data: any) => {
-                  if (!sale || sale.buyIndex > 0) return data.remoteUrl
-                  return resolveRealUrl(data.remoteUrl)
-                })
-                .then(async (fullUrl: string) => {
-                  const [wasm, wrapKey] = await Promise.all([wasmP, getWrapKey(fullUrl)])
-                  const target = img as HTMLImageElement
-                  if (player) {
-                    player.destroy()
-                    player = null
-                  }
-                  player = new DPlayer({
-                    container: document.querySelector('.hv-video-container') as HTMLElement,
+
+              let fallbackUrl = ''
+              let fallbackUsed = false
+              let playbackSession = 0
+              let activeHls: Hls | null = null
+
+              function clearPlayer() {
+                if (activeHls) {
+                  try { activeHls.destroy() } catch { /* ignore */ }
+                  activeHls = null
+                }
+                if (player) {
+                  try { player.destroy() } catch { /* ignore */ }
+                  player = null
+                }
+              }
+
+              function handlePlaybackError(session: number, err: any) {
+                if (session !== playbackSession || !isActive()) return
+                if (!fallbackUsed && fallbackUrl) {
+                  fallbackUsed = true
+                  console.warn('video decrypt/play failed, fallback to preview:', getErrorMessage(err))
+                  void startPlayback(fallbackUrl, {
+                    notice: '解密失败，播放预览视频',
+                  })
+                  return
+                }
+                console.error('video playback failed:', getErrorMessage(err))
+                showToast({ message: '视频加载失败', type: 'fail' })
+                handleClick?.({ overlayShow: false })
+              }
+
+              async function startPlayback(
+                url: string,
+                options: { notice?: string } = {}
+              ) {
+                if (!isActive()) return
+                const session = ++playbackSession
+                clearPlayer()
+                handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: options.notice || '' })
+
+                try {
+                  const [wasm, wrapKey] = await Promise.all([
+                    wasmP.catch((err) => {
+                      console.warn('wasm load failed:', getErrorMessage(err))
+                      return null
+                    }),
+                    getWrapKey(url),
+                  ])
+                  if (session !== playbackSession || !isActive()) return
+                  const container = document.querySelector('.hv-video-container') as HTMLElement | null
+                  if (!container) throw new Error('video container not found')
+
+                  const dp = new DPlayer({
+                    container,
                     screenshot: true,
                     video: {
-                      url: fullUrl,
+                      url,
                       pic: target.src,
                       type: 'customHls',
                       customType: {
                         customHls: (video: HTMLVideoElement) => {
+                          const onHlsError = (hls: Hls) => {
+                            activeHls = hls
+                            hls.on(Hls.Events.ERROR, (_event: any, data: any) => {
+                              if (!data?.fatal || session !== playbackSession) return
+                              handlePlaybackError(session, data)
+                            })
+                          }
+
                           if (wasm && wrapKey) {
                             const DefaultLoader = (Hls as any).DefaultConfig.loader
                             class WasmM3u8Loader {
@@ -320,13 +414,19 @@ const vContent: Directive = {
                                 const isPlaylist = (context.type === 'manifest' || context.type === 'level') && context.url?.includes('.m3u8')
                                 if (isPlaylist) {
                                   fetch(context.url)
-                                    .then(r => r.text())
+                                    .then(r => {
+                                      if (!r.ok) throw new Error(`playlist HTTP ${r.status}`)
+                                      return r.text()
+                                    })
                                     .then(text => {
                                       const keyMatch = text.match(/URI="([^"]+\.key)"/)
                                       if (keyMatch) {
                                         const keyUrl = new URL(keyMatch[1], context.url).href
                                         return fetch(keyUrl)
-                                          .then(r => r.arrayBuffer())
+                                          .then(r => {
+                                            if (!r.ok) throw new Error(`key HTTP ${r.status}`)
+                                            return r.arrayBuffer()
+                                          })
                                           .then(keyBuf => {
                                             const decrypted = decryptWasmKey(wasm!, wrapKey!, keyBuf)
                                             const bytes = new Uint8Array(decrypted)
@@ -334,7 +434,6 @@ const vContent: Directive = {
                                             bytes.forEach(b => binary += String.fromCharCode(b))
                                             const b64 = btoa(binary)
                                             const newText = text.replace(/URI="[^"]+\.key"/, `URI="data:application/octet-stream;base64,${b64}"`)
-                                            console.log('[wasm] decrypted key, replacing m3u8 URI')
                                             callbacks.onSuccess(
                                               { url: context.url, data: newText },
                                               { total: newText.length, loaded: newText.length, aborted: false, retry: 0, chunkCount: 0, bwEstimate: 0, loading: {} as any, parsing: {} as any, buffering: {} as any },
@@ -342,10 +441,15 @@ const vContent: Directive = {
                                               null
                                             )
                                           })
+                                          .catch(err => {
+                                            if (session === playbackSession) handlePlaybackError(session, err)
+                                          })
                                       }
                                       return this.defaultLoader.load(context, config, callbacks)
                                     })
-                                    .catch(() => this.defaultLoader.load(context, config, callbacks))
+                                    .catch(err => {
+                                      if (session === playbackSession) handlePlaybackError(session, err)
+                                    })
                                   return
                                 }
                                 this.defaultLoader.load(context, config, callbacks)
@@ -355,10 +459,12 @@ const vContent: Directive = {
                               get stats() { return this.defaultLoader.stats }
                             }
                             const hls = new Hls({ loader: WasmM3u8Loader as any })
+                            onHlsError(hls)
                             hls.loadSource(video.src)
                             hls.attachMedia(video)
                           } else {
                             const hls = new Hls()
+                            onHlsError(hls)
                             if (keyPath) {
                               hls.on(Hls.Events.MANIFEST_PARSED, (_event, manifestData) => {
                                 const fragments = manifestData.levels[0]?.details?.fragments
@@ -382,19 +488,72 @@ const vContent: Directive = {
                             hls.attachMedia(video)
                           }
                           video.play().catch((err) => {
-                            if (err?.message?.includes('interrupted by a call to pause')) return
-                            console.warn('video play failed:', err.message || err)
+                            if (err?.message?.includes('interrupted by')) return
+                            if (!isActive()) return
+                            console.warn('video play failed:', getErrorMessage(err))
                             showToast('视频播放失败')
                           })
                         },
                       },
                     },
                   })
+                  player = dp
+                  if (session !== playbackSession || !isActive()) {
+                    clearPlayer()
+                    return
+                  }
+                  handleClick?.({ overlayShow: true, overlayVideo: true, dplayer: dp })
+                } catch (err) {
+                  handlePlaybackError(session, err)
+                }
+              }
 
-                  handleClick?.({ overlayShow: true, overlayVideo: true, dplayer: player })
+              loadVideoSrc(String(atta.id), String(topicId), 'normal1')
+                .catch((err: any) => {
+                  console.warn('load video src failed, fallback to attachment preview:', getErrorMessage(err))
+                  return null
+                })
+                .then(async (data: any) => {
+                  if (!isActive()) return
+                  const apiUrl = String(data?.remoteUrl || '')
+                  const attachmentUrl = String(atta.remoteUrl || '')
+                  const rawUrl = apiUrl || attachmentUrl
+                  if (!rawUrl) throw new Error('video remoteUrl is empty')
+                  fallbackUrl = rawUrl
+                  let playUrl = rawUrl
+                  let playbackOptions: { notice?: string } = {}
+
+                  if (!apiUrl) {
+                    fallbackUsed = true
+                    playbackOptions = { notice: '解密失败，播放预览视频' }
+                  } else if (sale && sale.buyIndex <= 0) {
+                    try {
+                      const resolved = await resolveRealUrl(rawUrl)
+                      if (!isActive()) return
+                      if (resolved && resolved !== rawUrl) {
+                        const checkResp = await fetch(resolved)
+                        const checkText = await checkResp.text()
+                        if (!isActive()) return
+                        if (!checkResp.ok || !checkText.includes('#EXTM3U')) {
+                          throw new Error(`resolved video unavailable: HTTP ${checkResp.status}`)
+                        }
+                        playUrl = resolved
+                      } else {
+                        fallbackUsed = true
+                        playbackOptions = { notice: '解密失败，播放预览视频' }
+                      }
+                    } catch (err) {
+                      if (!isActive()) return
+                      console.warn('resolve video url failed, fallback to preview:', getErrorMessage(err))
+                      fallbackUsed = true
+                      playbackOptions = { notice: '解密失败，播放预览视频' }
+                    }
+                  }
+                  await startPlayback(playUrl, playbackOptions)
                 })
                 .catch((err: any) => {
-                  console.error('load video error:', err)
+                  if (!isActive()) return
+                  console.error('load video error:', getErrorMessage(err))
                   showToast({ message: '视频加载失败', type: 'fail' })
                   handleClick?.({ overlayShow: false })
                 })
@@ -404,8 +563,19 @@ const vContent: Directive = {
         }
       })
 
+      el.querySelectorAll<HTMLAudioElement>('audio').forEach(audio => {
+        const atta = attas.get(Number(audio.dataset['id']))
+        if (!atta || atta.category !== 'audio' || !atta.remoteUrl) return
+        const source = audio.querySelector<HTMLSourceElement>('source')
+        if (source) {
+          source.src = atta.remoteUrl
+        } else {
+          audio.src = atta.remoteUrl
+        }
+      })
+
     })().catch((err) => {
-      console.error('[v-content] render error:', err)
+      console.error('[v-content] render error:', getErrorMessage(err))
     })
   },
   unmounted(el: HTMLDivElement) {

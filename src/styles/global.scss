@@ -114,6 +114,28 @@ body {
   height: 100%;
   object-fit: cover;
 }
+.door-box-invalid {
+  background: #e6f2ff;
+  border-color: #d6e9ff;
+  min-height: 96px;
+  cursor: default;
+}
+.door-box-invalid .door-box-text h3 {
+  color: #3d8bd4;
+  font-size: 18px;
+  font-weight: 400;
+  margin: 0;
+  white-space: normal;
+}
+.door-box-invalid .door-box-img {
+  width: 88px;
+  height: 88px;
+  background: transparent;
+  border-radius: 0;
+}
+.door-box-invalid .door-box-img img {
+  object-fit: contain;
+}
 
 /* Video overlay */
 .hv-video-div {
@@ -158,6 +180,21 @@ body {
   max-height: 90vh;
   aspect-ratio: 16 / 9;
   margin: auto;
+}
+.hv-video-notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffd666;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .hv-img-view {
   width: 90%;
