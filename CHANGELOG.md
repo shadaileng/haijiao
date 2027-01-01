@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.13] - 2027-01-01
+
+### Fixed
+
+- 修复搜索新关键词无结果时仍显示上一次搜索结果的问题，并忽略过期请求响应
+
 ## [1.38.12] - 2027-01-01
 
 ### Fixed

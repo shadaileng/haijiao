@@ -17,6 +17,7 @@ const totalItems = ref(0)
 const pageSize = 20
 const lastFirstTopicId = ref<string | number>()
 const latest = ref<{ topics: LiteTopic[]; total: number }>()
+let requestSeq = 0
 
 const tags = reactive<any[]>([])
 
@@ -30,6 +31,7 @@ onMounted(async () => {
 })
 
 const onClear = () => {
+  requestSeq++
   key.value = ''
   hasSearched.value = false
   topics.splice(0, topics.length)
@@ -59,25 +61,26 @@ const search = async (tag?: string) => {
 }
 
 const loadPage = async (page: number) => {
+  const seq = ++requestSeq
   loading.value = true
-  const result = await api.search({ params: { page, node_id: 0, key: key.value } })
-  if (!result.success) {
-    showToast(result.message || '搜索失败')
-    loading.value = false
-    return
-  }
-  if (result.data?.results) {
-    topics.length = 0
-    topics.push(...result.data.results)
-    if (page === 1 && result.data.results.length > 0) {
-      lastFirstTopicId.value = result.data.results[0].topicId
+  try {
+    const result = await api.search({ params: { page, node_id: 0, key: key.value } })
+    if (seq !== requestSeq) return
+    if (!result.success) {
+      showToast(result.message || '搜索失败')
+      return
     }
-  }
-  if (result.data?.page) {
-    totalItems.value = result.data.page.total
+    // 始终用本次结果覆盖列表；无结果时清空，避免残留上一次搜索的记录
+    const results = result.data?.results ?? []
+    topics.splice(0, topics.length, ...results)
+    if (page === 1) {
+      lastFirstTopicId.value = results.length > 0 ? results[0].topicId : undefined
+    }
+    totalItems.value = result.data?.page?.total ?? results.length
     pageIndex.value = page
+  } finally {
+    if (seq === requestSeq) loading.value = false
   }
-  loading.value = false
 }
 
 const onApply = () => {
