@@ -347,10 +347,9 @@ const vContent: Directive = {
                 if (session !== playbackSession) return
                 if (!fallbackUsed && fallbackUrl) {
                   fallbackUsed = true
-                  console.warn('video decrypt/play failed, fallback to 30s preview:', getErrorMessage(err))
+                  console.warn('video decrypt/play failed, fallback to preview:', getErrorMessage(err))
                   void startPlayback(fallbackUrl, {
-                    previewLimit: 30,
-                    notice: '解密失败，30s预览',
+                    notice: '解密失败，播放预览视频',
                   })
                   return
                 }
@@ -361,10 +360,9 @@ const vContent: Directive = {
 
               async function startPlayback(
                 url: string,
-                options: { previewLimit?: number; notice?: string } = {}
+                options: { notice?: string } = {}
               ) {
                 const session = ++playbackSession
-                const previewLimit = options.previewLimit || 0
                 clearPlayer()
                 handleClick?.({ overlayShow: true, overlayVideo: true, videoNotice: options.notice || '' })
 
@@ -495,19 +493,6 @@ const vContent: Directive = {
                     clearPlayer()
                     return
                   }
-                  if (previewLimit > 0) {
-                    const enforceLimit = () => {
-                      if (!dp.video) return
-                      if (dp.video.currentTime >= previewLimit) {
-                        dp.video.pause()
-                        if (dp.video.currentTime > previewLimit) {
-                          dp.video.currentTime = previewLimit
-                        }
-                      }
-                    }
-                    dp.on('timeupdate', enforceLimit)
-                    dp.video?.addEventListener('seeking', enforceLimit)
-                  }
                   handleClick?.({ overlayShow: true, overlayVideo: true, dplayer: dp })
                 } catch (err) {
                   handlePlaybackError(session, err)
@@ -526,11 +511,11 @@ const vContent: Directive = {
                   if (!rawUrl) throw new Error('video remoteUrl is empty')
                   fallbackUrl = rawUrl
                   let playUrl = rawUrl
-                  let playbackOptions: { previewLimit?: number; notice?: string } = {}
+                  let playbackOptions: { notice?: string } = {}
 
                   if (!apiUrl) {
                     fallbackUsed = true
-                    playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                    playbackOptions = { notice: '解密失败，播放预览视频' }
                   } else if (sale && sale.buyIndex <= 0) {
                     try {
                       const resolved = await resolveRealUrl(rawUrl)
@@ -543,12 +528,12 @@ const vContent: Directive = {
                         playUrl = resolved
                       } else {
                         fallbackUsed = true
-                        playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                        playbackOptions = { notice: '解密失败，播放预览视频' }
                       }
                     } catch (err) {
-                      console.warn('resolve video url failed, fallback to 30s preview:', getErrorMessage(err))
+                      console.warn('resolve video url failed, fallback to preview:', getErrorMessage(err))
                       fallbackUsed = true
-                      playbackOptions = { previewLimit: 30, notice: '解密失败，30s预览' }
+                      playbackOptions = { notice: '解密失败，播放预览视频' }
                     }
                   }
                   await startPlayback(playUrl, playbackOptions)

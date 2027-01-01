@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.9] - 2027-01-01
+
+### Fixed
+
+- 预览视频不再限制为 30 秒，提示文案改为「解密失败，播放预览视频」
+
 ## [1.38.8] - 2027-01-01
 
 ### Fixed
