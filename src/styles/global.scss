@@ -197,7 +197,7 @@ body {
   pointer-events: none;
 }
 .hv-img-view {
-  width: 90%;
+  max-width: 90%;
   max-height: 90vh;
   object-fit: contain;
   margin: auto;

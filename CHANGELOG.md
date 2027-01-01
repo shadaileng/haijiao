@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.38.12] - 2027-01-01
+
+### Fixed
+
+- 图片查看浮层从固定 `width: 90%` 改为 `max-width: 90%`，竖屏图片按自身比例收缩显示，点击图片两侧可正常命中遮罩背景关闭浮层
+
 ## [1.38.11] - 2027-01-01
 
 ### Fixed
