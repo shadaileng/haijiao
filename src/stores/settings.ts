@@ -14,6 +14,9 @@ export const useSettingsStore = defineStore(
     const p2pEnabled = ref(false)
     const deviceNickname = ref('')
     const maxOfflineDevices = ref(10)
+    const rememberLogin = ref(false)
+    const savedUsername = ref('')
+    const savedPassword = ref('')
 
     const isLoggedIn = computed(() => !!uid.value && !!token.value)
 
@@ -62,6 +65,18 @@ export const useSettingsStore = defineStore(
       maxOfflineDevices.value = max
     }
 
+    const saveRememberedLogin = (name: string, pwd: string) => {
+      rememberLogin.value = true
+      savedUsername.value = name
+      savedPassword.value = pwd
+    }
+
+    const clearRememberedLogin = () => {
+      rememberLogin.value = false
+      savedUsername.value = ''
+      savedPassword.value = ''
+    }
+
     const logout = () => {
       uid.value = ''
       token.value = ''
@@ -75,6 +90,9 @@ export const useSettingsStore = defineStore(
       p2pEnabled,
       deviceNickname,
       maxOfflineDevices,
+      rememberLogin,
+      savedUsername,
+      savedPassword,
       isLoggedIn,
       getConfig,
       setConfig,
@@ -84,6 +102,8 @@ export const useSettingsStore = defineStore(
       setP2PEnabled,
       setDeviceNickname,
       setMaxOfflineDevices,
+      saveRememberedLogin,
+      clearRememberedLogin,
       logout,
     }
   },

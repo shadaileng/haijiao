@@ -10,8 +10,9 @@ const router = useRouter()
 const settings = useSettingsStore()
 const userStore = useUserStore()
 
-const username = ref('')
-const password = ref('')
+const username = ref(settings.rememberLogin ? settings.savedUsername : '')
+const password = ref(settings.rememberLogin ? settings.savedPassword : '')
+const rememberLogin = ref(settings.rememberLogin)
 const loading = ref(false)
 const showPassword = ref(false)
 const customApiBase = ref(settings.apiBase)
@@ -31,14 +32,22 @@ async function handleLogin() {
     settings.setApiBase(customApiBase.value.trim())
   }
   loading.value = true
+  const loginName = username.value.trim()
+  const loginPassword = password.value
   const resp = await api.login({
-    username: username.value.trim(),
-    password: password.value,
+    username: loginName,
+    password: loginPassword,
   })
   loading.value = false
   if (!resp.success) {
     showToast(resp.message || '登录失败')
     return
+  }
+  // 记住账号密码
+  if (rememberLogin.value) {
+    settings.saveRememberedLogin(loginName, loginPassword)
+  } else {
+    settings.clearRememberedLogin()
   }
   showSuccessToast('登录成功')
   if (resp.data) {
@@ -133,6 +142,12 @@ function goToSettings() {
         </van-cell-group>
       </van-cell-group>
 
+      <div class="remember-row">
+        <van-checkbox v-model="rememberLogin" icon-size="16px" :disabled="loading">
+          记住账号和密码
+        </van-checkbox>
+      </div>
+
       <van-button type="primary" block round class="login-btn" :loading="loading" loading-text="登录中..." @click="handleLogin">
         登录
       </van-button>
@@ -176,6 +191,11 @@ function goToSettings() {
 }
 .login-btn {
   margin-bottom: 12px;
+}
+.remember-row {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 16px;
 }
 .settings-btn {
   margin-bottom: 16px;
